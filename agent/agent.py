@@ -1,9 +1,12 @@
 import os
+import uuid
+import time
+import requests
 from typing import TypedDict, Annotated
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.tools import tool
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, ToolMessage
 from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
 from mock_data import ORDERS
@@ -41,24 +44,27 @@ SYSTEM_PROMPT = SystemMessage(content=(
 ))
 
 def call_llm(state: AgentState) -> AgentState:
-    last_message = state["messages"][-1]
-    if last_message.type == "tool":
-        response = llm.invoke(state["messages"])
-    else:
-        response = llm_with_tools.invoke(state["messages"])
+    messages = state["messages"]
+    if not any(isinstance(m, SystemMessage) for m in messages):
+        messages = [SYSTEM_PROMPT] + messages
+    
+    response = llm_with_tools.invoke(messages)
     return {"messages": [response]}
 
 def call_tool(state: AgentState) -> AgentState:
     last_message = state["messages"][-1]
     tool_messages = []
-    for call in last_message.tool_calls:
-        result = lookup_order.invoke(call["args"])
-        tool_messages.append({"role": "tool", "content": result, "tool_call_id": call["id"]})
+    
+    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
+        for call in last_message.tool_calls:
+            result = lookup_order.invoke(call["args"])
+            tool_messages.append(ToolMessage(content=str(result), tool_call_id=call["id"]))
+            
     return {"messages": tool_messages}
 
 def should_continue(state: AgentState) -> str:
     last_message = state["messages"][-1]
-    if last_message.tool_calls:
+    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
         return "call_tool"
     return END
 
@@ -71,13 +77,37 @@ graph.add_edge("call_tool", "call_llm")
 
 app = graph.compile()
 
-if __name__ == "__main__":
+def main():
+    session_trace_id = str(uuid.uuid4())
     conversation_state = {"messages": [SYSTEM_PROMPT]}
-    print("Customer Support Agent — type 'exit' to quit\n")
+    
+    print("Customer Support Agent — type 'exit' to quit")
+    print("Test IDs: ORD1001, ORD1002, ORD1003")
+    print("") 
+    
     while True:
         user_input = input("You: ")
         if user_input.lower() in ["exit", "quit"]:
             break
         conversation_state["messages"].append(HumanMessage(content=user_input))
+        start_time = time.time()
         conversation_state = app.invoke(conversation_state)
-        print("Agent:", conversation_state["messages"][-1].content)
+        end_time = time.time()
+        latency = end_time - start_time
+        final_msg = conversation_state["messages"][-1].content
+        serialized_messages = [msg.model_dump() for msg in conversation_state["messages"]]
+        
+        trace_payload = {
+            "trace_id": session_trace_id,
+            "version": "v1.0",
+            "user_prompt": user_input,
+            "final_response": final_msg,
+            "messages_dump": serialized_messages,
+            "latency_seconds": round(latency, 3)
+        }       
+        try:
+            requests.post("http://127.0.0.1:8000/api/traces", json=trace_payload)
+        except Exception:
+            pass             
+        print("Agent: ", final_msg)
+main()
