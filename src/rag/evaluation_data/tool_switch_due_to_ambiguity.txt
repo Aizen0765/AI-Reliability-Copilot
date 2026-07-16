@@ -1,0 +1,38 @@
+Pattern Name:
+Tool Switch Due To Ambiguity
+
+Pattern ID:
+tool_switch_due_to_ambiguity
+
+Overview:
+This regression pattern is detected when an AI agent replaces one tool with another while executing the same task. The tool replacement indicates that the planner selected a different execution path than the previous version.
+
+Typical Evidence:
+- matched_pattern = tool_switch_due_to_ambiguity
+- changes.type = tool_replaced
+- changes.from contains the original tool
+- changes.to contains the replacement tool
+
+Interpretation:
+The planner likely became uncertain about the user's intent or the tool-selection policy changed. Although the task may still complete successfully, execution becomes inconsistent.
+
+Possible Causes:
+- Planner ambiguity
+- Modified routing logic
+- Updated tool selection policy
+- Weak prompt instructions
+
+Expected Impact:
+- Increased latency
+- Higher execution cost
+- Slight reduction in task completion
+- Different reasoning path
+
+Recommended Investigation:
+- Compare planner outputs.
+- Review tool selection rules.
+- Verify whether the replacement tool is intended.
+- Inspect execution trace before and after the switch.
+
+Deployment Recommendation:
+Deploy only after confirming that the new tool improves performance without reducing task quality.

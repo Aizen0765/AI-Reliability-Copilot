@@ -1,0 +1,39 @@
+Pattern Name:
+Tool Call Failed
+
+Pattern ID:
+tool_call_failed
+
+Overview:
+The AI agent attempted to execute a required tool, but the tool call did not complete successfully.
+
+Typical Evidence:
+- changes.type = tool_call_failed
+- changes.to = null
+- regression_detected = true
+
+Interpretation:
+The planner selected the correct tool, but execution failed before producing a usable result.
+
+Possible Causes:
+- API failure
+- Network timeout
+- Invalid parameters
+- Authentication issue
+- Tool unavailable
+
+Expected Impact:
+- Interrupted execution
+- Lower task completion
+- Possible retries
+- Reduced reliability
+
+Recommended Investigation:
+- Verify tool availability.
+- Check API responses.
+- Review request parameters.
+- Improve retry mechanism.
+- Monitor infrastructure logs.
+
+Deployment Recommendation:
+Resolve tool failures before production deployment.

@@ -1,0 +1,13 @@
+Product Catalog
+
+Wireless Earbuds
+Category: Electronics
+Warranty: 1 Year
+
+Running Shoes
+Category: Footwear
+Warranty: 6 Months
+
+Laptop Stand
+Category: Accessories
+Warranty: No Warranty

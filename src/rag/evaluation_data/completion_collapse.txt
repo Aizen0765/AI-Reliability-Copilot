@@ -1,0 +1,40 @@
+Pattern Name:
+Completion Collapse
+
+Pattern ID:
+completion_collapse
+
+Overview:
+This pattern indicates a severe regression where the newer AI agent fails to complete tasks that were successfully completed by the previous version.
+
+Typical Evidence:
+- matched_pattern = completion_collapse
+- regression_detected = true
+- task_completion_delta_pct shows a large negative value
+- hard_gate_triggered = true
+
+Interpretation:
+The updated AI agent is unable to finish user tasks reliably. This represents one of the highest-risk regression patterns.
+
+Possible Causes:
+- Failed tool execution
+- Planner failure
+- Invalid intermediate reasoning
+- Recent code changes
+- Missing tool outputs
+
+Expected Impact:
+- Large decrease in task completion
+- High deployment risk
+- Poor customer experience
+- Increased failure rate
+
+Recommended Investigation:
+- Inspect failed tool calls.
+- Compare planner reasoning.
+- Review execution traces.
+- Identify recent code modifications.
+- Roll back unstable changes if required.
+
+Deployment Recommendation:
+Do NOT deploy while this pattern exists.

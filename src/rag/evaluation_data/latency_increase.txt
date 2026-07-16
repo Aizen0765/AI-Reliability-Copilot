@@ -1,0 +1,34 @@
+Pattern Name:
+Latency Increase
+
+Pattern ID:
+latency_increase
+
+Overview:
+This pattern occurs when the updated AI agent requires significantly more time to complete the same task.
+
+Typical Evidence:
+- latency_delta_pct is significantly greater than zero
+
+Interpretation:
+The newer version performs additional reasoning steps or unnecessary tool calls, increasing response time.
+
+Possible Causes:
+- Extra planner iterations
+- Multiple tool calls
+- Slow external APIs
+- Longer reasoning chains
+
+Expected Impact:
+- Slower responses
+- Higher infrastructure cost
+- Reduced user satisfaction
+
+Recommended Investigation:
+- Compare execution traces.
+- Identify unnecessary tool calls.
+- Optimize planner decisions.
+- Cache repeated requests.
+
+Deployment Recommendation:
+Accept only if the latency increase is justified by a measurable quality improvement.

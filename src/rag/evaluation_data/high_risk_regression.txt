@@ -1,0 +1,38 @@
+Pattern Name:
+High Risk Regression
+
+Pattern ID:
+high_risk_regression
+
+Overview:
+This pattern represents a critical regression identified by the evaluation engine. The updated AI agent demonstrates unacceptable performance degradation and requires immediate attention.
+
+Typical Evidence:
+- risk_level = high
+- regression_detected = true
+- confidence_score is low or uncertain
+- hard_gate_triggered = true
+
+Interpretation:
+The evaluation engine considers the new version unsafe for deployment because important performance metrics have deteriorated.
+
+Possible Causes:
+- Severe planner regression
+- Tool failures
+- Major execution path changes
+- Multiple simultaneous errors
+
+Expected Impact:
+- High user failure rate
+- Significant decrease in reliability
+- Unsafe production deployment
+
+Recommended Investigation:
+- Review all regression metrics.
+- Compare execution traces.
+- Analyze planner decisions.
+- Verify tool execution logs.
+- Re-run regression tests after fixes.
+
+Deployment Recommendation:
+Block deployment until the regression is resolved and the evaluation passes.
