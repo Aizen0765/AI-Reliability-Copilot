@@ -8,13 +8,25 @@ class RAGPipeline:
         self.retriever = Retriever()
         self.generator = Generator()
 
-    def ask(self, question, top_k=2):
+    def ask(self, question, top_k=1):
 
-        # Retrieve relevant chunks
+        # Retrieve the most relevant chunk
         results = self.retriever.search(question, top_k=top_k)
 
-        # Combine retrieved text into one context
-        context = "\n\n".join(results["documents"][0])
+        # Use only the best matching chunk
+        context = results["documents"][0][0]
+
+        # -------------------------------
+        # DEBUG (Temporary)
+        # -------------------------------
+        print("\n========================================")
+        print("Question:")
+        print(question)
+
+        print("\nRetrieved Context:")
+        print(context)
+
+        print("========================================\n")
 
         # Generate answer
         answer = self.generator.generate(question, context)
@@ -22,6 +34,6 @@ class RAGPipeline:
         return {
             "question": question,
             "answer": answer,
-            "context": results["documents"][0],
-            "sources": results["metadatas"][0]
+            "context": context,
+            "source": results["metadatas"][0][0]
         }

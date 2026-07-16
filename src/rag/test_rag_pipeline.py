@@ -20,6 +20,10 @@ for question in questions:
     print("\nAnswer:")
     print(result["answer"])
 
-    print("\nRetrieved Sources:")
-    for source in result["sources"]:
-        print("-", source["source"])
+    print("\nRetrieved Context:")
+    print(result["context"])
+
+    print("\nRetrieved Source:")
+    print(result["source"]["source"])
+
+    print("=" * 70)

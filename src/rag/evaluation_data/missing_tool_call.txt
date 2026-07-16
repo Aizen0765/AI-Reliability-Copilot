@@ -1,0 +1,33 @@
+Pattern Name:
+Missing Tool Call
+
+Pattern ID:
+missing_tool_call
+
+Overview:
+The AI agent skipped calling a required tool before generating its final response.
+
+Typical Evidence:
+- Required tool was never invoked.
+- Agent produced an answer without retrieving evidence.
+- Missing tool call detected in execution trace.
+
+Interpretation:
+The response cannot be trusted because it was generated without consulting the required tool.
+
+Possible Causes:
+- Planner skipped the tool.
+- Tool routing bug.
+- Prompt caused the planner to bypass the tool.
+
+Business Impact:
+Users may receive hallucinated or incorrect factual information.
+This represents a high-risk regression.
+
+Recommended Action:
+Investigate planner logic.
+Verify tool routing.
+Ensure mandatory tools are executed before generating responses.
+
+Deployment Recommendation:
+Block deployment until the issue is fixed.

@@ -17,19 +17,21 @@ class Generator:
     def generate(self, question, context):
 
         prompt = f"""
-You are a Question Answering Assistant.
+You are a Customer Support Question Answering Assistant.
 
-Answer ONLY using the context below.
+Answer ONLY from the context provided.
 
-If the answer is not present in the context, say:
+Rules:
+1. Never use your own knowledge.
+2. Never guess.
+3. If the answer is not clearly present in the context, reply exactly:
 "I could not find the answer in the provided knowledge base."
+4. Answer in one or two sentences only.
 
 Context:
-
 {context}
 
 Question:
-
 {question}
 
 Answer:
@@ -47,7 +49,7 @@ Answer:
             ],
 
             temperature=0.0,
-            max_tokens=120
+            max_tokens=100
         )
 
         return completion.choices[0].message.content.strip()

@@ -13,7 +13,6 @@ class GroundedExplainer:
 
     def explain(self, evaluation_report):
 
-        # Convert JSON string into dictionary
         if isinstance(evaluation_report, str):
             evaluation_report = json.loads(evaluation_report)
 
@@ -38,7 +37,7 @@ Regression Status : NOT DETECTED
 
 Risk Level : {evaluation_report['risk_level'].upper()}
 
-Confidence Score : {evaluation_report['confidence_score'] * 100:.0f}%
+Confidence Score : {evaluation_report['confidence_score']*100:.0f}%
 
 ------------------------------------------------------------
 
@@ -55,7 +54,7 @@ Deployment Recommendation
 ============================================================
 """
 
-        # Retrieve grounded knowledge
+        # Retrieve matching explanation pattern
         results = self.retriever.search(pattern, top_k=1)
 
         retrieved_pattern = results["documents"][0][0]
@@ -84,23 +83,40 @@ Regression Status : DETECTED
 
 Risk Level : {evaluation_report['risk_level'].upper()}
 
-Confidence Score : {evaluation_report['confidence_score'] * 100:.0f}%
+Confidence Score : {evaluation_report['confidence_score']*100:.0f}%
 
 ------------------------------------------------------------
 
 Performance Summary
 
-Latency Change          : {metrics['latency_delta_pct']}%
+Latency (Version A)      : {metrics.get('latency_ms_a')}
 
-Cost Change             : {metrics['cost_delta_pct']}%
+Latency (Version B)      : {metrics.get('latency_ms_b')}
 
-Task Completion Change  : {metrics['task_completion_delta_pct']}%
+Latency Change (%)       : {metrics.get('latency_change_pct')}
+
+Task Completed (A)       : {metrics.get('task_completed_a')}
+
+Task Completed (B)       : {metrics.get('task_completed_b')}
+
+Cost                     : {metrics.get('cost')}
 
 ------------------------------------------------------------
 
 Matched Pattern
 
 {pattern}
+
+------------------------------------------------------------
+
+Reasons
+
+"""
+
+        for reason in evaluation_report["reasons"]:
+            response += f"- {reason}\n"
+
+        response += f"""
 
 ------------------------------------------------------------
 
