@@ -86,6 +86,13 @@ def semantic_diff(steps_a, steps_b):
     return differences
 
 def argument_diff(steps_a, steps_b):
+    # Tell Python to check the parallel 'parser' folder before trying to import
+    import sys
+    import os
+    parser_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "parser"))
+    if parser_path not in sys.path:
+        sys.path.append(parser_path)
+
     from trace_parser import semantic_diff
     results = semantic_diff(steps_a, steps_b)
     for r in results:
