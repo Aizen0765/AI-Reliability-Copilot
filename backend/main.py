@@ -2,7 +2,7 @@ import os
 import sys
 import json
 import psycopg2
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -39,14 +39,14 @@ load_dotenv(dotenv_path=dotenv_path)
 app = FastAPI(title="AI Reliability Copilot - Backend Server")
 
 
-#DATABASE CONNECTION
+# DATABASE CONNECTION & INITIALIZATION
 def get_db_connection():
     try:
         # Step A: Attempt to connect using native sockets with your Mac system user profile
         return psycopg2.connect(
             host="localhost",
             database="reliability_copilot",
-            user="enterusername" 
+            user="vikhyaatsharma" 
         )
     except Exception:
         try:
@@ -62,6 +62,35 @@ def get_db_connection():
                 status_code=500, 
                 detail=f"Failed to connect to the PostgreSQL trace database: {str(e)}"
             )
+
+def init_comparisons_table():
+    """Ensure the comparisons table exists in PostgreSQL."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS comparisons (
+                id SERIAL PRIMARY KEY,
+                comparison_id VARCHAR(255) UNIQUE NOT NULL,
+                version_a VARCHAR(50),
+                version_b VARCHAR(50),
+                regression_detected BOOLEAN,
+                confidence_score FLOAT,
+                risk_level VARCHAR(50),
+                hard_gate_triggered BOOLEAN,
+                human_readable_report TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Error initializing comparisons table:", e)
+
+# Run table check on startup
+init_comparisons_table()
+
 
 # --- PYDANTIC SCHEMAS ---
 class ToolStepSchema(BaseModel):
@@ -91,12 +120,12 @@ async def log_agent_trace(trace: TraceLogSchema):
     """
     Endpoint called by Member 1's agent loop to store execution steps in PostgreSQL.
     """
-    import json
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
-        # Convert Pydantic steps list into a JSON string for the JSONB database column
-        steps_json = json.dumps([step.dict() for step in trace.steps])
+        # Inside POST /api/traces:
+        steps_data = trace.steps if isinstance(trace.steps, list) else []
+        steps_json = json.dumps([step.dict() if hasattr(step, 'dict') else step for step in steps_data])
         
         cursor.execute(
             """
@@ -148,13 +177,101 @@ async def get_all_traces():
         conn.close()
 
 
+@app.get("/api/traces/{run_id}")
+async def get_single_trace(run_id: str):
+    """
+    Fetches a single trace with full step details by run_id, 
+    safely handling double-stringified JSON data from PostgreSQL.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT run_id, agent_version, steps, task_completed, total_latency FROM traces WHERE run_id = %s;", 
+            (run_id,)
+        )
+        row = cursor.fetchone()
+        
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Trace with run_id '{run_id}' not found.")
+            
+        raw_steps = row[2]
+        steps = []
+
+        # 1. Handle string values (including double-encoded JSON)
+        if isinstance(raw_steps, str):
+            try:
+                parsed = json.loads(raw_steps)
+                # If parsed result is still a string (double-encoded), parse one more time
+                if isinstance(parsed, str):
+                    parsed = json.loads(parsed)
+                steps = parsed if isinstance(parsed, list) else []
+            except json.JSONDecodeError:
+                steps = []
+        # 2. Handle native Python lists (if psycopg2 parsed JSON/JSONB automatically)
+        elif isinstance(raw_steps, list):
+            steps = raw_steps
+
+        return {
+            "run_id": row[0],
+            "agent_version": row[1],
+            "steps": steps,
+            "task_completed": bool(row[3]),
+            "total_latency": float(row[4]) if row[4] else 0.0
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.get("/api/comparisons")
+async def get_all_comparisons():
+    """
+    Fetches list of previously computed comparisons, most recent first.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("""
+            SELECT comparison_id, version_a, version_b, regression_detected, 
+                   confidence_score, risk_level, hard_gate_triggered, 
+                   human_readable_report, created_at 
+            FROM comparisons 
+            ORDER BY created_at DESC LIMIT 50;
+        """)
+        rows = cursor.fetchall()
+        
+        comparisons = []
+        for r in rows:
+            comparisons.append({
+                "comparison_id": r[0],
+                "version_a": r[1],
+                "version_b": r[2],
+                "regression_detected": r[3],
+                "confidence_score": float(r[4]) if r[4] is not None else 0.0,  # FIXED HERE
+                "risk_level": r[5],
+                "hard_gate_triggered": r[6],
+                "human_readable_report": r[7],
+                "created_at": r[8].isoformat() if r[8] else None
+            })
+        return {"comparisons": comparisons}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        cursor.close()
+        conn.close()
+
+
 @app.post("/api/evals/compare")
 async def evaluate_stored_traces(req: EvaluationRequest):
     """
     Fetches historical execution runs, translates schema structures dynamically,
-    runs evaluation engine pattern checks, and triggers Member 3's RAG system.
+    runs evaluation engine pattern checks, triggers RAG system, and persists result to 'comparisons'.
     """
-    import json
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -194,7 +311,7 @@ async def evaluate_stored_traces(req: EvaluationRequest):
                     "status": step.get("status"),
                     "timestamp_start": ts_start,
                     "timestamp_end": ts_end,
-                    "latency_ms": calculated_tool_latency if calculated_tool_latency > 0 else 10 # Default fallbacks
+                    "latency_ms": calculated_tool_latency if calculated_tool_latency > 0 else 10
                 })
                 
             latency_sec = float(row[4]) if row[4] else 0.1
@@ -222,11 +339,9 @@ async def evaluate_stored_traces(req: EvaluationRequest):
                 
         if "metrics" in evaluation_report_dict:
             evaluation_report_dict["metrics"]["latency_delta_pct"] = evaluation_report_dict["metrics"].get("latency_change_pct", 0.0)
-            
             evaluation_report_dict["metrics"]["latency_ms_a"] = trace_a_dict["latency_ms"]
             evaluation_report_dict["metrics"]["latency_ms_b"] = trace_b_dict["latency_ms"]
             
-
             cost_a = sum(float(step.get("arguments", {}).get("cost", 0.0) or step.get("cost", 0.0) or 0.0) for step in trace_a_dict.get("steps", []))
             cost_b = sum(float(step.get("arguments", {}).get("cost", 0.0) or step.get("cost", 0.0) or 0.0) for step in trace_b_dict.get("steps", []))
             
@@ -240,13 +355,10 @@ async def evaluate_stored_traces(req: EvaluationRequest):
                 
             evaluation_report_dict["metrics"]["cost"] = cost_b
             evaluation_report_dict["metrics"]["cost_delta_pct"] = cost_delta_pct
-            
-            evaluation_report_dict["metrics"]["task_completion_delta_pct"] = 0.0
             evaluation_report_dict["metrics"]["task_completion_delta_pct"] = 0.0
             
         pattern_to_query = evaluation_report_dict.get("matched_pattern")
         
-        # Default text format fallback if no regression pattern was caught
         if not pattern_to_query:
             human_report_narrative = f"""
 AI Reliability Grounded Explanation
@@ -265,15 +377,12 @@ Deployment Recommendation: ✅ SAFE TO DEPLOY
                 import chromadb
                 from embeddings import EmbeddingModel  
                 
-                #Get the absolute path to the project root folder where the database was initialized
                 absolute_db_path = os.path.abspath(os.path.join(project_root, "chroma_db"))
-                
                 chroma_client = chromadb.PersistentClient(path=absolute_db_path)
                 embedding_engine = EmbeddingModel()
                 
                 active_collection = chroma_client.get_collection(name="customer_support")
                 
-                # Generate embedding vectors and query Chroma
                 query_embedding = embedding_engine.embed_query(pattern_to_query)
                 search_results = active_collection.query(
                     query_embeddings=[query_embedding.tolist()],
@@ -281,11 +390,9 @@ Deployment Recommendation: ✅ SAFE TO DEPLOY
                 )
                 retrieved_pattern_str = search_results["documents"][0][0]
                 
-                # Step B: Pass context data array into Groq pipeline
                 ai_writer = RAGGenerator()
                 llm_explanation = ai_writer.generate(evaluation_report_dict, retrieved_pattern_str)
                 
-                # Step C: Construct natural narrative presentation string
                 metrics = evaluation_report_dict["metrics"]
                 human_report_narrative = f"""
 AI Reliability Grounded Explanation
@@ -312,7 +419,40 @@ Deployment Recommendation:
                 print("RAG Pipeline processing failure:", e)
                 human_report_narrative = f"Template View (LLM/Chroma Offline):\n{json.dumps(evaluation_report_dict, indent=2)}"
 
-        # 8. COMPILING UNIFIED PAYLOAD DATA
+        # PERSIST COMPARISON RESULT TO POSTGRESQL DB
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO comparisons (
+                    comparison_id, version_a, version_b, regression_detected, 
+                    confidence_score, risk_level, hard_gate_triggered, human_readable_report
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (comparison_id) DO UPDATE SET
+                    version_a = EXCLUDED.version_a,
+                    version_b = EXCLUDED.version_b,
+                    regression_detected = EXCLUDED.regression_detected,
+                    confidence_score = EXCLUDED.confidence_score,
+                    risk_level = EXCLUDED.risk_level,
+                    hard_gate_triggered = EXCLUDED.hard_gate_triggered,
+                    human_readable_report = EXCLUDED.human_readable_report;
+            """, (
+                evaluation_report_dict.get('comparison_id'),
+                trace_a_dict["agent_version"],
+                trace_b_dict["agent_version"],
+                evaluation_report_dict.get('regression_detected', False),
+                evaluation_report_dict.get('confidence_score', 0.0),
+                evaluation_report_dict.get('risk_level', 'low'),
+                evaluation_report_dict.get('hard_gate_triggered', False),
+                human_report_narrative.strip()
+            ))
+            conn.commit()
+            cursor.close()
+            conn.close()
+        except Exception as db_err:
+            print("Failed to save comparison to DB:", db_err)
+
+        # COMPILING UNIFIED PAYLOAD DATA
         final_report = {
             "evaluation_summary": result,
             "structured_metrics": evaluation_report_dict,
