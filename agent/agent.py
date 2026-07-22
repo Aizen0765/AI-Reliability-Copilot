@@ -16,6 +16,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.rag.rag_pipeline import RAGPipeline
 
 load_dotenv()
+AGENT_VERSION = os.getenv("AGENT_VERSION", "v1.1") #UPDATE version each time when making a change to the agent 
 
 BACKEND_URL = "http://127.0.0.1:8000/api/traces"
 
@@ -158,7 +159,7 @@ if __name__ == "__main__":
         
         trace_payload = {
             "run_id": f"run_{uuid.uuid4().hex[:6]}",
-            "agent_version": "v1.0",
+            "agent_version": AGENT_VERSION,  # <--- Dynamic version reference
             "steps": conversation_state.get("tool_steps", []),
             "task_completed": True,
             "total_latency": round(total_latency, 2)
