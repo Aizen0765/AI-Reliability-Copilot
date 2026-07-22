@@ -36,9 +36,19 @@ from explanation_generator import Generator as RAGGenerator
 dotenv_path = os.path.join(project_root, 'agent', '.env')
 load_dotenv(dotenv_path=dotenv_path)
 
+from fastapi.middleware.cors import CORSMiddleware
+
 app = FastAPI(title="AI Reliability Copilot - Backend Server")
 
 
+# Add CORS middleware to allow requests from the React frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows all origins (or specify "http://localhost:5173")
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # DATABASE CONNECTION & INITIALIZATION
 def get_db_connection():
     try:
