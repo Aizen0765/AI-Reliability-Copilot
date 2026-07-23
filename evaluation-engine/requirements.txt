@@ -1,4 +1,4 @@
 pytest
-fast api 
+fastapi
 uvicorn
 requests

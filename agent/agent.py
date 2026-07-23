@@ -7,7 +7,7 @@ from typing import TypedDict, Annotated
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.tools import tool
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage, AIMessage
 from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
 from mock_data import ORDERS
@@ -79,9 +79,23 @@ def call_llm(state: AgentState) -> dict:
             )),
             HumanMessage(content=f"User asked: {user_query}\nTool result data: {tool_result}\nProvide the final answer:")
         ]
-        response = llm.invoke(summary_prompt)
+        try:
+            response = llm.invoke(summary_prompt)
+        except Exception as e:
+            print(f"(LLM hiccup on summary, retrying once: {e})")
+            try:
+                response = llm.invoke(summary_prompt)
+            except Exception as e2:
+                response = AIMessage(content="Sorry, I had trouble putting that into words — could you ask again?")
     else:
-        response = llm_with_tools.invoke(state["messages"])
+        try:
+            response = llm_with_tools.invoke(state["messages"])
+        except Exception as e:
+            print(f"(LLM hiccup on tool call, retrying once: {e})")
+            try:
+                response = llm_with_tools.invoke(state["messages"])
+            except Exception as e2:
+                response = AIMessage(content="Sorry, I had trouble processing that — could you rephrase your question?")
         
     return {"messages": [response]}
 

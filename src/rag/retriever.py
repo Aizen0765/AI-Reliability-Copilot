@@ -1,13 +1,14 @@
 from src.rag.embeddings import EmbeddingModel
 import chromadb
-
+import os
 
 class Retriever:
 
     def __init__(self):
         self.embedding_model = EmbeddingModel()
-
-        self.client = chromadb.PersistentClient(path="./chroma_db")
+        _project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.client = chromadb.PersistentClient(path=os.path.join(_project_root, "chroma_db"))
+        
 
         self.collection = self.client.get_or_create_collection(
             name="customer_support"

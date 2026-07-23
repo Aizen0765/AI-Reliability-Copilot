@@ -50,28 +50,48 @@ app.add_middleware(
     allow_headers=["*"],
 )
 # DATABASE CONNECTION & INITIALIZATION
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_NAME = os.getenv("DB_NAME", "reliability_copilot")
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "postgres")
+DB_PORT = os.getenv("DB_PORT", "5432")
+
 def get_db_connection():
     try:
-        # Step A: Attempt to connect using native sockets with your Mac system user profile
         return psycopg2.connect(
-            host="localhost",
-            database="reliability_copilot",
-            user="vikhyaatsharma" 
+            host=DB_HOST,
+            port=DB_PORT,
+            database=DB_NAME,
+            user=DB_USER,
+            password=DB_PASSWORD,
         )
-    except Exception:
-        try:
-            return psycopg2.connect(
-                host="localhost",
-                database="reliability_copilot",
-                user="postgres",
-                password=""
-            )
-        except Exception as e:
-            print("Database Connection Error:", e)
-            raise HTTPException(
-                status_code=500, 
-                detail=f"Failed to connect to the PostgreSQL trace database: {str(e)}"
-            )
+    except Exception as e:
+        print("Database Connection Error:", e)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to connect to the PostgreSQL trace database: {str(e)}"
+        )
+            
+def init_traces_table():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS traces (
+                id SERIAL PRIMARY KEY,
+                run_id VARCHAR(255) NOT NULL UNIQUE,
+                agent_version VARCHAR(50) NOT NULL,
+                steps JSONB NOT NULL,
+                task_completed BOOLEAN DEFAULT TRUE,
+                total_latency NUMERIC(6, 3),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Error initializing traces table:", e)
 
 def init_comparisons_table():
     """Ensure the comparisons table exists in PostgreSQL."""
@@ -98,7 +118,8 @@ def init_comparisons_table():
     except Exception as e:
         print("Error initializing comparisons table:", e)
 
-# Run table check on startup
+# Run table checks on startup
+init_traces_table()
 init_comparisons_table()
 
 

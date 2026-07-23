@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+psycopg2-binary
+pydantic
+python-dotenv
+requests
+langchain-groq
+langchain-core
+langgraph
+chromadb
+sentence-transformers
+groq
+pytest

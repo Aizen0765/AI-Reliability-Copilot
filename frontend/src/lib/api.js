@@ -1,7 +1,15 @@
 import axios from "axios";
 
+function resolveBaseURL() {
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".app.github.dev")) {
+    // Codespaces forwards ports as https://<name>-<port>.app.github.dev
+    return `${window.location.protocol}//${window.location.hostname.replace(/-5173\./, "-8000.")}`;
+  }
+  return "http://127.0.0.1:8000";
+}
+
 const api = axios.create({
-  baseURL: "http://127.0.0.1:8000",
+  baseURL: resolveBaseURL(),
 });
 
 // GET /api/traces -> { traces: [...] }
